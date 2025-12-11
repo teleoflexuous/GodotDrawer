@@ -1,6 +1,6 @@
 [gd_scene load_steps=2 format=3 uid="uid://3qhkxxpnlv7u"]
 
-[ext_resource type="Script" uid="uid://dnidlttlb8gg2" path="res://addons/properUI_drawer/TestScene.gd" id="1_test"]
+[ext_resource type="Script" uid="uid://ddy1m2mikmg12" path="res://addons/properUI_drawer/TestScene.gd" id="1_test"]
 
 [node name="TestScene" type="Control"]
 layout_mode = 3
