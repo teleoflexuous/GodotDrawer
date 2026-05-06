@@ -120,8 +120,23 @@ DrawerManager automatically finds the best parent for your drawer:
 1. Searches for a `CanvasLayer` in the scene tree
 2. Looks for a `MarginContainer` child (ideal for anchor-based layout)
 3. Falls back to CanvasLayer or root if needed
+4. If no CanvasLayer exists at all, creates a dedicated `DrawerOverlay` CanvasLayer with a `DrawerRoot` control
 
 This ensures your drawer's anchor presets work correctly without manual parent management.
+
+## Optional Debug Logger
+
+The drawer system supports optional debug logging. By default it looks for an autoload named `DebugLogger` with a `.ui(message)` method. **The addon works fully without any logger** -- all log calls are silently skipped when no logger is present.
+
+To integrate your own logger:
+
+1. Create an autoload with a `ui(message: String)` method
+2. Set `DrawerManager.debug_logger_name` to match your autoload's name (default: `"DebugLogger"`)
+
+```gdscript
+func _ready() -> void:
+    DrawerManager.debug_logger_name = "MyCustomLogger"
+```
 
 ## Drawer Scope: Screen-Wide vs Parent-Contained
 

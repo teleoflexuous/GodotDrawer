@@ -7,6 +7,12 @@ signal drawer_opened(drawer: Control)
 signal drawer_closed(drawer: Control)
 
 var _active_drawers: Array[Control] = []
+var _drawer_layer: CanvasLayer = null
+var _drawer_root: Control = null
+
+## Optional debug logger autoload name. Set to match your project's logger singleton.
+## The addon works fully without any logger; calls are silently skipped when absent.
+var debug_logger_name: String = "DebugLogger"
 
 ## Show a drawer with slide-in animation
 ## @param content: Control node or PackedScene to show as drawer content
@@ -25,35 +31,31 @@ func show_drawer(content, options: Dictionary = {}) -> Control:
 		push_error("DrawerManager: content must be PackedScene or Control")
 		return null
 
-	# Extract options
 	var side: String = options.get("side", "right")
 	var width: int = options.get("width", 400)
 	var height: int = options.get("height", 300)
 	var slide_duration: float = options.get("slide_duration", 0.3)
 
-	# Find appropriate parent (CanvasLayer or Control that supports anchors)
 	var parent = _find_drawer_parent()
 	if not parent:
 		push_error("DrawerManager: Could not find suitable parent for drawer")
 		content_node.queue_free()
 		return null
+	_log_ui("[DrawerManager] show_drawer parent=%s side=%s" % [parent.name, side])
 
-	# Setup drawer anchors and positioning based on side
 	_setup_drawer_anchors(content_node, side, width, height)
 
-	# Add to scene
 	parent.add_child(content_node)
 
-	# Auto-connect dismissal signals
 	if content_node.has_signal("closed"):
 		content_node.closed.connect(_on_drawer_closed.bind(content_node))
 	elif content_node.has_signal("cancelled"):
 		content_node.cancelled.connect(_on_drawer_closed.bind(content_node))
 
-	# Animate slide-in
 	_animate_slide_in(content_node, side, slide_duration)
 
 	_active_drawers.append(content_node)
+	_log_ui("[DrawerManager] drawer_opened name=%s children=%d" % [content_node.name, content_node.get_child_count()])
 	drawer_opened.emit(content_node)
 
 	return content_node
@@ -71,8 +73,39 @@ func _find_drawer_parent() -> Node:
 			# Fallback: return the CanvasLayer itself
 			return child
 
-	# Ultimate fallback: return root
+	_ensure_drawer_overlay()
+	if _drawer_root:
+		return _drawer_root
 	return root
+
+
+func _ensure_drawer_overlay() -> void:
+	if _drawer_root and is_instance_valid(_drawer_root):
+		return
+	if _drawer_layer and is_instance_valid(_drawer_layer):
+		var existing_root := _drawer_layer.get_node_or_null("DrawerRoot") as Control
+		if existing_root:
+			_drawer_root = existing_root
+			return
+
+	_drawer_layer = CanvasLayer.new()
+	_drawer_layer.name = "DrawerOverlay"
+	_drawer_layer.layer = 120
+	get_tree().root.add_child(_drawer_layer)
+
+	_drawer_root = Control.new()
+	_drawer_root.name = "DrawerRoot"
+	_drawer_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_drawer_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drawer_layer.add_child(_drawer_root)
+
+
+func _log_ui(message: String) -> void:
+	var logger = Engine.get_singleton(debug_logger_name) if Engine.has_singleton(debug_logger_name) else null
+	if logger == null and get_tree().root.has_node("/root/" + debug_logger_name):
+		logger = get_node("/root/" + debug_logger_name)
+	if logger and logger.has_method("ui"):
+		logger.ui(message)
 
 ## Setup anchors and initial position for the drawer based on side
 func _setup_drawer_anchors(drawer: Control, side: String, width: int, height: int) -> void:
